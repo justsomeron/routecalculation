@@ -19,6 +19,8 @@ export type SessionPayload = {
   email: string;
   name: string;
   role: Role;
+  /** Sitzungsversion des Kontos – erhöht sich bei Widerruf/Passwortwechsel */
+  sv?: number;
 };
 
 export async function createSessionToken(payload: SessionPayload) {
@@ -69,6 +71,8 @@ export async function getCurrentUser() {
   if (!session) return null;
   const user = await prisma.user.findUnique({ where: { id: session.sub } });
   if (!user || !user.active) return null;
+  // Widerrufene Sitzungen (sessionVersion erhöht) sind ungültig
+  if ((session.sv ?? 0) !== user.sessionVersion) return null;
   return user;
 }
 

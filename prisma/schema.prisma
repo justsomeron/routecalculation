@@ -19,6 +19,12 @@ enum Role {
   BUSINESS_DEVELOPMENT
 }
 
+// Zusätzliche Modulberechtigungen (Arbeitsbereiche) – ergänzen die
+// bestehende Rolle, ersetzen sie nicht. Eine Person kann mehrere besitzen.
+enum ModulePermission {
+  GROUND_TRANSPORT_MOC // Bodentransporte Live (MOC): laufende + abgeschlossene Transporte betreuen
+}
+
 enum TokenPurpose {
   INVITE
   PASSWORD_RESET
@@ -51,6 +57,9 @@ model User {
   name              String
   passwordHash      String?
   role              Role          @default(DISPATCHER)
+  modulePermissions ModulePermission[] @default([])
+  // Erhöhen beendet alle bestehenden Sitzungen dieses Kontos (Widerruf)
+  sessionVersion    Int           @default(0)
   active            Boolean       @default(true)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -103,6 +112,13 @@ model Organization {
   updatedAt               DateTime            @updatedAt
   customers               OrganizationCustomer[]
   candidateResults        RouteRequestCandidate[]
+  // Hierarchie, z. B. Ortsverein → Kreisverband (optional)
+  parentId                String?
+  parent                  Organization?       @relation("OrgHierarchy", fields: [parentId], references: [id])
+  children                Organization[]      @relation("OrgHierarchy")
+  gtVehicles              GtVehicle[]
+  gtTransports            GtTransport[]
+  gtAccessLinks           GtAccessLink[]
 
   @@index([lat, lng])
 }
@@ -209,4 +225,229 @@ model RouteRequestCandidate {
   totalRoundTripWithBufferM Float
 
   @@index([routeRequestId])
+}
+
+// ===========================================================================
+// Modul Bodentransport (DRK Medical Operations) – siehe docs/bodentransport/
+// Grundsätze: append-only Ereignisprotokoll (gt_event), Zustand als
+// Projektion (gt_transport.state), Standortkoordinaten ausschließlich in
+// gt_location mit Ablaufzeit (nie in Ereignissen, Audit oder Exporten).
+// ===========================================================================
+
+model GtVehicle {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  callSign       String
+  vehicleType    VehicleType?
+  defaultPhone   String?
+  active         Boolean      @default(true)
+  lastUsedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  transports     GtTransport[]
+
+  @@unique([organizationId, callSign])
+  @@map("gt_vehicle")
+}
+
+model GtTransport {
+  id             String       @id @default(uuid()) @db.Uuid
+  reference      String       @unique
+  caseId         String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  vehicleId      String?
+  vehicle        GtVehicle?   @relation(fields: [vehicleId], references: [id])
+  callSign       String?
+  phone          String?
+  kind           String
+  lifecycle      String
+  status         Int?
+  statusAt       DateTime?
+  dashGroup      String
+  emergencyOpen  Boolean      @default(false)
+  verified       Boolean      @default(false)
+  createdVia     String
+  createdById    String?
+  state          Json
+  version        Int          @default(0)
+  startedAt      DateTime?
+  endedAt        DateTime?
+  closedAt       DateTime?
+  lastActivityAt DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  events         GtEvent[]
+  credentials    GtCrewCredential[]
+  locations      GtLocation[]
+  locationRequests GtLocationRequest[]
+  liveConsents   GtLiveConsent[]
+  accessLinks    GtAccessLink[]
+
+  @@index([lifecycle])
+  @@index([caseId])
+  @@index([organizationId])
+  @@index([closedAt])
+  @@map("gt_transport")
+}
+
+model GtEvent {
+  id                String      @id @db.Uuid
+  seq               BigInt      @unique @default(autoincrement())
+  transportId       String      @db.Uuid
+  transport         GtTransport @relation(fields: [transportId], references: [id], onDelete: Restrict)
+  type              String
+  occurredAt        DateTime
+  occurredTz        String?
+  submittedAt       DateTime?
+  receivedAt        DateTime    @default(now())
+  actorKind         String
+  actorUserId       String?
+  actorCredentialId String?
+  actorLabel        String
+  channel           String
+  payload           Json
+  payloadHash       String
+  acks              GtAck[]
+
+  @@index([transportId, occurredAt])
+  @@index([type, receivedAt])
+  @@map("gt_event")
+}
+
+model GtAck {
+  id      String   @id @default(cuid())
+  eventId String   @db.Uuid
+  event   GtEvent  @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  userId  String
+  userName String
+  at      DateTime @default(now())
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@map("gt_ack")
+}
+
+// Zugangslink ohne Registrierung: transportId = null → Organisations-Link
+// (neue Transporte dieser Organisation anmelden), sonst Auftrags-Link für
+// einen vom MOC vorbereiteten Transport. Nur der SHA-256-Hash wird gespeichert.
+model GtAccessLink {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transportId    String?      @db.Uuid
+  transport      GtTransport? @relation(fields: [transportId], references: [id], onDelete: Cascade)
+  tokenHash      String       @unique
+  label          String
+  createdById    String
+  createdAt      DateTime     @default(now())
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  lastUsedAt     DateTime?
+  useCount       Int          @default(0)
+
+  @@index([organizationId])
+  @@map("gt_access_link")
+}
+
+// Gerätebezogene Berechtigung der Besatzung für genau EINEN Transport.
+model GtCrewCredential {
+  id          String      @id @default(cuid())
+  transportId String      @db.Uuid
+  transport   GtTransport @relation(fields: [transportId], references: [id], onDelete: Cascade)
+  tokenHash   String      @unique
+  viaLinkId   String?
+  createdAt   DateTime    @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastSeenAt  DateTime?
+
+  @@index([transportId])
+  @@map("gt_crew_credential")
+}
+
+// Temporäre Standorte: je Transport höchstens eine LIVE- und eine ONCE-Zeile
+// (nur aktueller Standort, kein Verlauf). Löschung über expiresAt (Job) und
+// sofort bei Widerruf/Ende; Lesezugriffe filtern zusätzlich auf expiresAt > now().
+model GtLocation {
+  id           String      @id @default(cuid())
+  transportId  String      @db.Uuid
+  transport    GtTransport @relation(fields: [transportId], references: [id], onDelete: Cascade)
+  kind         String
+  lat          Float
+  lng          Float
+  accuracyM    Float
+  capturedAt   DateTime
+  receivedAt   DateTime    @default(now())
+  expiresAt    DateTime
+  requestId    String?
+  consentId    String?
+
+  @@unique([transportId, kind])
+  @@index([expiresAt])
+  @@map("gt_location")
+}
+
+model GtLiveConsent {
+  id           String      @id
+  transportId  String      @db.Uuid
+  transport    GtTransport @relation(fields: [transportId], references: [id], onDelete: Cascade)
+  credentialId String
+  startedAt    DateTime    @default(now())
+  expiresAt    DateTime
+  endedAt      DateTime?
+  endReason    String?
+
+  @@index([transportId])
+  @@map("gt_live_consent")
+}
+
+model GtLocationRequest {
+  id            String      @id
+  transportId   String      @db.Uuid
+  transport     GtTransport @relation(fields: [transportId], references: [id], onDelete: Cascade)
+  requestedById String
+  requestedByName String
+  reason        String?
+  status        String
+  createdAt     DateTime    @default(now())
+  expiresAt     DateTime
+  seenAt        DateTime?
+  respondedAt   DateTime?
+  fulfilledAt   DateTime?
+  visibleUntil  DateTime?
+  accuracyM     Float?
+  failReason    String?
+
+  @@index([transportId, createdAt])
+  @@map("gt_location_request")
+}
+
+model GtSettings {
+  id                      Int      @id @default(1)
+  popupSeconds            Int      @default(60)
+  thresholds              Json     @default("{}")
+  location                Json     @default("{}")
+  externalChannelsEnabled Boolean  @default(false)
+  patientDocsUrl          String?
+  updatedAt               DateTime @updatedAt
+  updatedById             String?
+
+  @@map("gt_settings")
+}
+
+// Append-only Protokoll sicherheits-/datenschutzrelevanter Vorgänge
+// (keine medizinischen Freitexte, keine Koordinaten).
+model GtAudit {
+  id          BigInt   @id @default(autoincrement())
+  at          DateTime @default(now())
+  actorUserId String?
+  actorLabel  String
+  action      String
+  objectType  String?
+  objectId    String?
+  detail      Json     @default("{}")
+
+  @@index([at])
+  @@map("gt_audit")
 }

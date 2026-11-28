@@ -10,6 +10,11 @@ const PUBLIC_PATHS = [
   "/api/auth/login",
   "/api/auth/forgot-password",
   "/api/auth/set-password",
+  // Transportpartner ohne Registrierung: eigene Token-Prüfung je Route
+  "/t",
+  "/api/gt/crew",
+  "/gt-sw.js",
+  "/manifest-partner.webmanifest",
 ];
 
 function isPublic(pathname: string) {
@@ -30,8 +35,29 @@ async function verify(token: string) {
   }
 }
 
+/**
+ * CSRF-Schutz für cookie-basierte API-Aufrufe: zustandsändernde Requests
+ * müssen vom eigenen Ursprung kommen (Origin-Header). Crew-Endpunkte nutzen
+ * Bearer-Token statt Cookies und sind davon nicht betroffen.
+ */
+function crossOrigin(req: NextRequest) {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return false;
+  const origin = req.headers.get("origin");
+  if (!origin) return false; // Nicht-Browser-Clients senden kein Cookie-basiertes CSRF
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
+  }
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (pathname.startsWith("/api/") && !pathname.startsWith("/api/gt/crew") && crossOrigin(req)) {
+    return NextResponse.json({ error: "Ungültiger Ursprung" }, { status: 403 });
+  }
 
   if (isPublic(pathname)) {
     return NextResponse.next();

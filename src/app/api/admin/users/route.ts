@@ -19,6 +19,7 @@ export async function GET() {
       email: true,
       name: true,
       role: true,
+      modulePermissions: true,
       active: true,
       passwordHash: true,
       createdAt: true,

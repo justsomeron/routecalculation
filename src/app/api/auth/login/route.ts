@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     email: user.email,
     name: user.name,
     role: user.role,
+    sv: user.sessionVersion,
   });
 
   return NextResponse.json({ ok: true });

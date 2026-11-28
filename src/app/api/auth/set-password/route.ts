@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
   const passwordHash = await hashPassword(password);
   const user = await prisma.user.update({
     where: { id: consumed.userId },
-    data: { passwordHash },
+    // Neues Passwort beendet alle anderen Sitzungen dieses Kontos
+    data: { passwordHash, sessionVersion: { increment: 1 } },
   });
 
   await setSessionCookie({
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
     email: user.email,
     name: user.name,
     role: user.role,
+    sv: user.sessionVersion,
   });
 
   return NextResponse.json({ ok: true });

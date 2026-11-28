@@ -7,6 +7,7 @@ const schema = z.object({
   role: z.enum(["ADMIN", "DISPATCHER", "BUSINESS_DEVELOPMENT"]).optional(),
   active: z.boolean().optional(),
   name: z.string().min(1).optional(),
+  modulePermissions: z.array(z.enum(["GROUND_TRANSPORT_MOC"])).optional(),
 });
 
 export async function PATCH(
@@ -42,10 +43,21 @@ export async function PATCH(
     );
   }
 
+  const before = await prisma.user.findUnique({ where: { id }, select: { modulePermissions: true, active: true } });
+  const revokes =
+    parsed.data.active === false ||
+    (parsed.data.modulePermissions !== undefined &&
+      (before?.modulePermissions ?? []).some((p) => !parsed.data.modulePermissions!.includes(p)));
   const user = await prisma.user.update({
     where: { id },
-    data: parsed.data,
+    // Deaktivierung oder Entzug einer Modulberechtigung beendet alle Sitzungen
+    data: { ...parsed.data, ...(revokes ? { sessionVersion: { increment: 1 } } : {}) },
   });
+  if (parsed.data.modulePermissions !== undefined) {
+    await prisma.gtAudit.create({
+      data: { actorUserId: currentUser.id, actorLabel: currentUser.name, action: "user.module_permissions_changed", objectType: "user", objectId: id, detail: { before: before?.modulePermissions ?? [], after: parsed.data.modulePermissions } },
+    });
+  }
 
   return NextResponse.json({ ok: true, user: { ...user, passwordHash: undefined } });
 }
