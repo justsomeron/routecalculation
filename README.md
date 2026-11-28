@@ -1,4 +1,9 @@
-# Medical Operations Center – Routenkalkulation
+# DRK Medical Operations – Routenkalkulation & Bodentransport
+
+> **Neu: Modul „Bodentransport“** (Live-Überwachung, Statusmeldungen der
+> Transportpartner ohne Registrierung, Notfallmeldungen, freiwillige
+> Standortfunktionen). Dokumentation: [docs/bodentransport](docs/bodentransport/README.md),
+> Fortschritt: [PROGRESS.md](PROGRESS.md). Tests: `npm test`.
 
 Webapp für die Routenkalkulation im Medical Operations Center: Transporteure
 (Kreisverbände, Ortsvereine, externe Dienstleister) verwalten und für eine
