@@ -16,7 +16,9 @@ export async function GET(req: Request) {
     const since = new Date(Date.now() - 14 * 86_400_000);
     const rows = await prisma.gtEvent.findMany({
       where: {
-        OR: [{ type: "MESSAGE", actorKind: { not: "MOC" } }, { type: { in: ["EMERGENCY", "EMERGENCY_UPDATE"] } }],
+        // Notfälle immer (auch stellvertretend durch das MOC erfasst); Ergänzungen
+        // und Mitteilungen nur, wenn sie nicht vom MOC selbst stammen.
+        OR: [{ type: { in: ["MESSAGE", "EMERGENCY_UPDATE"] }, actorKind: { not: "MOC" } }, { type: "EMERGENCY" }],
         ...(filter === "unread" ? { acks: { none: {} } } : { receivedAt: { gte: since } }),
       },
       include: { acks: { orderBy: { at: "asc" } }, transport: { select: { id: true, reference: true, caseId: true, callSign: true, phone: true, status: true, lifecycle: true, state: true, organization: { select: { name: true } } } } },

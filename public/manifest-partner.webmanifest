@@ -1,0 +1,11 @@
+{
+  "name": "DRK Bodentransport – Transportpartner",
+  "short_name": "DRK Transport",
+  "start_url": "/t",
+  "scope": "/t",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#b91c1c",
+  "lang": "de",
+  "icons": []
+}

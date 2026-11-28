@@ -62,6 +62,7 @@ function ackRelevantIds(s: TransportState) {
   return [
     ...s.messages.filter((m) => m.actorKind !== "MOC" && !m.voided).map((m) => m.eventId),
     ...s.emergencies.flatMap((e) => [e.eventId, ...e.updates.map((u) => u.eventId)]),
+    // (MOC-eigene Ergänzungen erscheinen nicht als ungelesen – siehe Benachrichtigungen)
   ];
 }
 

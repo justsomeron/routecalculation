@@ -10,7 +10,16 @@ type Role = "ADMIN" | "DISPATCHER" | "BUSINESS_DEVELOPMENT";
 type Props = {
   name: string;
   role: Role;
+  workspaces: { id: string; label: string; href: string }[];
+  patientDocsUrl: string | null;
 };
+
+const groundLinks = [
+  { href: "/bodentransporte", label: "Live" },
+  { href: "/bodentransporte/meldungen", label: "Meldungen" },
+  { href: "/bodentransporte/historie", label: "Historie" },
+  { href: "/bodentransporte/zugaenge", label: "Zugänge" },
+];
 
 const adminLinks = [
   { href: "/admin/organizations", label: "Transporteure" },
@@ -19,9 +28,10 @@ const adminLinks = [
   { href: "/admin/statistics", label: "Statistik" },
   { href: "/admin/settings", label: "Puffer-Einstellungen" },
   { href: "/admin/email-templates", label: "E-Mail-Vorlagen" },
+  { href: "/admin/bodentransport", label: "Bodentransport-Einstellungen" },
 ];
 
-export function AppNav({ name, role }: Props) {
+export function AppNav({ name, role, workspaces, patientDocsUrl }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [adminOpen, setAdminOpen] = useState(false);
@@ -51,6 +61,8 @@ export function AppNav({ name, role }: Props) {
   }
 
   const isAdminSection = pathname.startsWith("/admin");
+  const hasGround = workspaces.some((w) => w.id === "GROUND_TRANSPORT");
+  const inGround = pathname.startsWith("/bodentransporte");
   const linkClass = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${
       active
@@ -60,15 +72,22 @@ export function AppNav({ name, role }: Props) {
 
   return (
     <header className="relative z-[2000] border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+      <div className="mx-auto flex max-w-[110rem] flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-8">
           <Link
             href="/"
             className="font-semibold text-slate-900 dark:text-slate-100"
           >
-            Medical Operations Center
+            <span className="mr-1 inline-grid h-6 w-6 place-items-center rounded bg-red-700 text-sm font-black text-white" aria-hidden>+</span>
+            DRK Medical Operations
           </Link>
-          <nav className="flex items-center gap-1">
+          <nav className="flex flex-wrap items-center gap-1">
+            {hasGround &&
+              groundLinks.map((l) => (
+                <Link key={l.href} href={l.href} className={linkClass(l.href === "/bodentransporte" ? pathname === l.href || (inGround && !groundLinks.slice(1).some((g) => pathname.startsWith(g.href))) : pathname.startsWith(l.href))}>
+                  {l.href === "/bodentransporte" ? "Bodentransporte Live" : l.label}
+                </Link>
+              ))}
             <Link href="/" className={linkClass(pathname === "/")}>
               Routenkalkulation
             </Link>
@@ -119,6 +138,11 @@ export function AppNav({ name, role }: Props) {
           </nav>
         </div>
         <div className="flex items-center gap-2">
+          {patientDocsUrl && (
+            <a href={patientDocsUrl} className={linkClass(false)} title="Eigenständiges System mit eigener Anmeldung">
+              Patientendoku ↗
+            </a>
+          )}
           <ThemeToggle />
           <Link
             href="/einstellungen"

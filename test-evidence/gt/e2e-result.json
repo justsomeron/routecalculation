@@ -1,0 +1,66 @@
+{
+  "at": "2026-11-28T12:30:25.862Z",
+  "results": [
+    {
+      "name": "Login mit Arbeitsbereich „Medical Operations Center“",
+      "ok": true,
+      "ms": 792
+    },
+    {
+      "name": "Organisations-Link erzeugen (Zugänge)",
+      "ok": true,
+      "ms": 154
+    },
+    {
+      "name": "Partner meldet Transport ohne Registrierung an (Smartphone)",
+      "ok": true,
+      "ms": 412
+    },
+    {
+      "name": "MOC sieht neuen Transport ohne Neuladen (SSE)",
+      "ok": true,
+      "ms": 287
+    },
+    {
+      "name": "Status 4 mit verspäteter Ereigniszeit und Mitteilung → Popup im MOC",
+      "ok": true,
+      "ms": 796
+    },
+    {
+      "name": "ETA über Pfeiltasten aktualisieren (ohne Statuswechsel)",
+      "ok": true,
+      "ms": 505
+    },
+    {
+      "name": "Einmalige Standortanfrage: Zustimmung → Position im MOC mit Genauigkeit",
+      "ok": true,
+      "ms": 9596
+    },
+    {
+      "name": "Offline-Meldung: lokal ausstehend, nach Wiederverbindung bestätigt",
+      "ok": true,
+      "ms": 202
+    },
+    {
+      "name": "Notfall mit unbekanntem Zielkrankenhaus → Alarm bis Kenntnisnahme",
+      "ok": true,
+      "ms": 2751
+    },
+    {
+      "name": "Status 7 → 8 (Abschlussmeldung Pflicht) → 1 → 2 (km) → Historie",
+      "ok": true,
+      "ms": 1191
+    },
+    {
+      "name": "Keine Koordinaten im Export; Standort nach Abschluss gelöscht",
+      "ok": true,
+      "ms": 44
+    },
+    {
+      "name": "Fremder Crew-Zugang / ohne Token abgewiesen",
+      "ok": true,
+      "ms": 17
+    }
+  ],
+  "jsErrors": []
+}

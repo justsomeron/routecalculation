@@ -16,6 +16,7 @@ type UserRow = {
   email: string;
   name: string;
   role: Role;
+  modulePermissions?: string[];
   active: boolean;
   hasSetPassword: boolean;
   createdAt: string;
@@ -35,6 +36,17 @@ export function UsersManager({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  async function toggleGround(u: UserRow) {
+    const has = (u.modulePermissions ?? []).includes("GROUND_TRANSPORT_MOC");
+    const next = has ? (u.modulePermissions ?? []).filter((p) => p !== "GROUND_TRANSPORT_MOC") : [...(u.modulePermissions ?? []), "GROUND_TRANSPORT_MOC"];
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ modulePermissions: next }),
+    });
+    if (res.ok) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, modulePermissions: next } : x)));
+  }
 
   async function refresh() {
     const res = await fetch("/api/admin/users");
@@ -187,6 +199,7 @@ export function UsersManager({
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">E-Mail</th>
               <th className="px-4 py-3">Rolle</th>
+              <th className="px-4 py-3" title="Bodentransporte Live (MOC) – ausdrücklich zu erteilen">Bodentransport MOC</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Anfragen</th>
               <th className="px-4 py-3">Aktionen</th>
@@ -215,6 +228,16 @@ export function UsersManager({
                     <option value="DISPATCHER">Disponent</option>
                     <option value="ADMIN">Administrator</option>
                   </select>
+                </td>
+                <td className="px-4 py-3">
+                  <label className="flex items-center gap-1 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={(u.modulePermissions ?? []).includes("GROUND_TRANSPORT_MOC")}
+                      onChange={() => toggleGround(u)}
+                    />
+                    berechtigt
+                  </label>
                 </td>
                 <td className="px-4 py-3">
                   <span

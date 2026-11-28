@@ -128,7 +128,7 @@ async function ingestInTx(tx: Tx, transportId: string, inputs: unknown[], actor:
     state = reduce(events);
     results.push({ id: input.id, result: "accepted" });
     if (input.type === "MESSAGE" && actor.kind !== "MOC") bus.push({ kind: "message", transportId, eventId: input.id });
-    if (input.type === "EMERGENCY" || input.type === "EMERGENCY_UPDATE") bus.push({ kind: "emergency", transportId, eventId: input.id });
+    if (input.type === "EMERGENCY" || (input.type === "EMERGENCY_UPDATE" && actor.kind !== "MOC")) bus.push({ kind: "emergency", transportId, eventId: input.id });
   }
 
   state = await enforceLocationRules(tx, transportId, state, events, nowMs);
